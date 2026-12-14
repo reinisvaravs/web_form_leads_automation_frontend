@@ -26,6 +26,11 @@ export type NotificationDestination = {
   updatedAt: string;
 };
 
+export type TelegramBotProfile = {
+  username: string;
+  displayName: string;
+};
+
 type ApiErrorResponse = {
   error?: string;
 };
@@ -122,6 +127,11 @@ export const getNotificationDestinations = async (): Promise<NotificationDestina
     "/notification-destinations",
   );
   return result.destinations;
+};
+
+export const getTelegramBotProfile = async (): Promise<TelegramBotProfile> => {
+  const result = await request<{ bot: TelegramBotProfile }>("/telegram-bot");
+  return result.bot;
 };
 
 export const addNotificationDestination = async (

@@ -1,6 +1,8 @@
 import { type ChangeEvent, type FormEvent, useState } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
 
 import { LeadSubmissionError, submitLead, type LeadField, type LeadFieldErrors } from "./api/leads";
+import InboxPage from "./InboxPage";
 
 type FormValues = Record<LeadField, string>;
 
@@ -19,7 +21,7 @@ const inputClass =
 const labelClass = "block text-sm font-medium text-slate-800";
 const errorClass = "mt-1.5 text-sm text-red-600";
 
-function App() {
+function LeadFormPage() {
   const [values, setValues] = useState<FormValues>(emptyForm);
   const [fieldErrors, setFieldErrors] = useState<LeadFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -383,6 +385,16 @@ function App() {
         </section>
       </main>
     </div>
+  );
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<LeadFormPage />} />
+      <Route path="/inbox" element={<InboxPage />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 

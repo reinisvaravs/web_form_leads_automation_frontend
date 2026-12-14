@@ -22,23 +22,23 @@ const statusLabels: Record<LeadStatus, string> = {
 };
 
 const statusStyles: Record<LeadStatus, string> = {
-  new: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
-  called: "bg-amber-50 text-amber-700 ring-amber-600/20",
-  meeting_scheduled: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  not_relevant: "bg-slate-100 text-slate-600 ring-slate-500/20",
+  new: "bg-rose-200 text-rose-800 ring-rose-600/30",
+  called: "bg-amber-200 text-amber-800 ring-amber-600/30",
+  meeting_scheduled: "bg-emerald-200 text-emerald-800 ring-emerald-600/30",
+  not_relevant: "bg-slate-300 text-slate-700 ring-slate-500/30",
+};
+
+const cardStatusStyles: Record<LeadStatus, string> = {
+  new: "border-rose-300 bg-rose-100 shadow-rose-200/70",
+  called: "border-amber-300 bg-amber-100 shadow-amber-200/70",
+  meeting_scheduled: "border-emerald-300 bg-emerald-100 shadow-emerald-200/70",
+  not_relevant: "border-slate-300 bg-slate-200 shadow-slate-300/60",
 };
 
 const currencyFormatter = new Intl.NumberFormat("lv-LV", {
   style: "currency",
   currency: "EUR",
   maximumFractionDigits: 0,
-});
-
-const dateFormatter = new Intl.DateTimeFormat("lv-LV", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
 });
 
 const formatElapsed = (createdAt: string, now: number): string => {
@@ -159,11 +159,13 @@ function LeadCard({
   onStatusChange: (leadId: string, status: LeadStatus) => void;
 }) {
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <article
+      className={`rounded-2xl border p-4 shadow-sm transition-colors sm:p-5 ${cardStatusStyles[lead.status]}`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="truncate text-lg font-semibold text-slate-950">{lead.name}</h3>
+            <h3 className="truncate text-base font-semibold text-slate-950">{lead.name}</h3>
             <span
               className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${statusStyles[lead.status]}`}
             >
@@ -181,41 +183,25 @@ function LeadCard({
         </div>
         <div className="text-right text-xs text-slate-500">
           <p className="font-medium text-slate-700">{formatElapsed(lead.createdAt, now)}</p>
-          <p className="mt-1">{dateFormatter.format(new Date(lead.createdAt))}</p>
         </div>
       </div>
 
-      <div className="mt-5 grid gap-3 text-sm sm:grid-cols-3">
-        <a
-          href={`tel:${lead.phone}`}
-          className="rounded-xl bg-slate-50 px-3.5 py-3 text-slate-700 transition hover:bg-slate-100"
-        >
-          <span className="block text-xs text-slate-400">Tālrunis</span>
-          <span className="mt-1 block font-medium">{lead.phone}</span>
-        </a>
-        <a
-          href={`mailto:${lead.email}`}
-          className="min-w-0 rounded-xl bg-slate-50 px-3.5 py-3 text-slate-700 transition hover:bg-slate-100"
-        >
-          <span className="block text-xs text-slate-400">E-pasts</span>
-          <span className="mt-1 block truncate font-medium">{lead.email}</span>
-        </a>
-        <div className="rounded-xl bg-slate-50 px-3.5 py-3 text-slate-700">
-          <span className="block text-xs text-slate-400">Mēneša apgrozījums</span>
-          <span className="mt-1 block font-medium">
-            {currencyFormatter.format(lead.monthlyRevenue)}
-          </span>
+      <div className="mt-3">
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-slate-600">
+          <a href={`tel:${lead.phone}`} className="font-medium hover:text-indigo-600">
+            {lead.phone}
+          </a>
+          <a href={`mailto:${lead.email}`} className="max-w-full truncate hover:text-indigo-600">
+            {lead.email}
+          </a>
+          <span>{currencyFormatter.format(lead.monthlyRevenue)}</span>
         </div>
+        <p className="mt-3 line-clamp-2 text-sm leading-5 text-slate-600">{lead.goal}</p>
       </div>
 
-      <div className="mt-4 rounded-xl border border-slate-200 p-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Vēlas sasniegt</p>
-        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{lead.goal}</p>
-      </div>
-
-      <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="w-full sm:max-w-56">
-          <label htmlFor={`status-${lead.id}`} className="block text-xs font-medium text-slate-500">
+          <label htmlFor={`status-${lead.id}`} className="sr-only">
             Statuss
           </label>
           <select
@@ -223,7 +209,7 @@ function LeadCard({
             value={lead.status}
             disabled={isUpdating}
             onChange={(event) => onStatusChange(lead.id, event.target.value as LeadStatus)}
-            className="mt-1.5 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10 disabled:cursor-wait disabled:bg-slate-50"
+            className="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10 disabled:cursor-wait disabled:bg-slate-50"
           >
             {leadStatuses.map((status) => (
               <option key={status} value={status}>
@@ -433,7 +419,7 @@ function InboxContent({ onSessionExpired }: { onSessionExpired: () => void }) {
             <p className="mt-1 text-sm text-slate-500">Mainiet meklēšanu vai izvēlēto statusu.</p>
           </div>
         ) : (
-          <div className="mt-8 space-y-6">
+          <div className="mt-6 space-y-4">
             {groupedLeads.map(([key, group]) => (
               <section
                 key={key}
@@ -448,7 +434,7 @@ function InboxContent({ onSessionExpired }: { onSessionExpired: () => void }) {
                     Atkārtots kontakts · {duplicateCounts.get(key)} pieteikumi
                   </p>
                 )}
-                <div className="space-y-3">
+                <div className="space-y-2">
                   {group.map((lead) => (
                     <LeadCard
                       key={lead.id}

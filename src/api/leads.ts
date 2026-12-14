@@ -41,15 +41,13 @@ export const submitLead = async (lead: LeadSubmission): Promise<void> => {
 
   let result: ErrorResponse = {};
   try {
-    result = await response.json() as ErrorResponse;
+    result = (await response.json()) as ErrorResponse;
   } catch {
     // The fallback below handles non-JSON server and proxy errors.
   }
 
   if (response.status === 429) {
-    throw new LeadSubmissionError(
-      "Saņemts pārāk daudz pieteikumu. Lūdzu, mēģiniet vēlreiz vēlāk.",
-    );
+    throw new LeadSubmissionError("Saņemts pārāk daudz pieteikumu. Lūdzu, mēģiniet vēlreiz vēlāk.");
   }
 
   const { body: bodyError, ...fieldErrors } = result.fields ?? {};

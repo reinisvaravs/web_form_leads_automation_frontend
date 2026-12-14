@@ -11,6 +11,7 @@ import {
   type InboxLead,
   type LeadStatus,
 } from "./api/inbox";
+import NotificationDestinationsPanel from "./NotificationDestinationsPanel";
 
 type AuthState = "checking" | "locked" | "unlocked";
 
@@ -399,6 +400,8 @@ function InboxContent({ onSessionExpired }: { onSessionExpired: () => void }) {
             </select>
           </div>
         </div>
+
+        <NotificationDestinationsPanel onSessionExpired={onSessionExpired} />
 
         {error && (
           <div

@@ -14,6 +14,16 @@ export type InboxLead = {
   createdAt: string;
 };
 
+export type NotificationDestination = {
+  id: string;
+  channel: "telegram";
+  destination: string;
+  label: string | null;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
 type ApiErrorResponse = {
   error?: string;
 };
@@ -81,4 +91,45 @@ export const changeLeadStatus = async (leadId: string, status: LeadStatus): Prom
     body: JSON.stringify({ status }),
   });
   return result.lead;
+};
+
+export const getNotificationDestinations = async (): Promise<NotificationDestination[]> => {
+  const result = await request<{ destinations: NotificationDestination[] }>(
+    "/notification-destinations",
+  );
+  return result.destinations;
+};
+
+export const addNotificationDestination = async (
+  destination: string,
+  label: string,
+): Promise<NotificationDestination> => {
+  const result = await request<{ destination: NotificationDestination }>(
+    "/notification-destinations",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ destination, label: label || null }),
+    },
+  );
+  return result.destination;
+};
+
+export const setNotificationDestinationEnabled = async (
+  destinationId: string,
+  enabled: boolean,
+): Promise<NotificationDestination> => {
+  const result = await request<{ destination: NotificationDestination }>(
+    `/notification-destinations/${destinationId}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    },
+  );
+  return result.destination;
+};
+
+export const removeNotificationDestination = async (destinationId: string): Promise<void> => {
+  await request<void>(`/notification-destinations/${destinationId}`, { method: "DELETE" });
 };

@@ -63,6 +63,34 @@ const contactKey = (lead: InboxLead): string => {
   return email || phone || lead.id;
 };
 
+const safePhoneHref = (phone: string): string | undefined => {
+  const trimmedPhone = phone.trim();
+  const digitCount = trimmedPhone.replace(/\D/gu, "").length;
+  if (!/^\+?[\d(). -]+$/u.test(trimmedPhone) || digitCount < 7 || digitCount > 15) {
+    return undefined;
+  }
+
+  return `tel:${trimmedPhone.replace(/[(). -]/gu, "")}`;
+};
+
+const safeEmailHref = (email: string): string | undefined => {
+  const trimmedEmail = email.trim();
+  const containsControlCharacter = [...trimmedEmail].some((character) => {
+    const codePoint = character.codePointAt(0) ?? 0;
+    return codePoint <= 31 || (codePoint >= 127 && codePoint <= 159);
+  });
+  if (
+    trimmedEmail.length < 3 ||
+    trimmedEmail.length > 254 ||
+    containsControlCharacter ||
+    !/^[^\s@]+@[^\s@]+$/u.test(trimmedEmail)
+  ) {
+    return undefined;
+  }
+
+  return `mailto:${encodeURIComponent(trimmedEmail).replace(/%40/giu, "@")}`;
+};
+
 const errorMessage = (error: unknown): string => {
   if (error instanceof InboxApiError) {
     if (error.status === 401) return "Nepareizs PIN kods.";
@@ -228,10 +256,10 @@ function LeadCard({
 
       <div className="mt-3">
         <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-slate-600">
-          <a href={`tel:${lead.phone}`} className="font-medium hover:text-indigo-600">
+          <a href={safePhoneHref(lead.phone)} className="font-medium hover:text-indigo-600">
             {lead.phone}
           </a>
-          <a href={`mailto:${lead.email}`} className="max-w-full truncate hover:text-indigo-600">
+          <a href={safeEmailHref(lead.email)} className="max-w-full truncate hover:text-indigo-600">
             {lead.email}
           </a>
           <span>{currencyFormatter.format(lead.monthlyRevenue)}</span>
@@ -259,7 +287,7 @@ function LeadCard({
           </select>
         </div>
         <a
-          href={`tel:${lead.phone}`}
+          href={safePhoneHref(lead.phone)}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-950"
         >
           <svg viewBox="0 0 20 20" fill="currentColor" className="size-4" aria-hidden="true">

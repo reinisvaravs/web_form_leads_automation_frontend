@@ -1,3 +1,5 @@
+import type { LeadSubmission } from "./leads";
+
 export const leadStatuses = ["new", "called", "meeting_scheduled", "not_relevant"] as const;
 export type LeadStatus = (typeof leadStatuses)[number];
 
@@ -91,6 +93,28 @@ export const changeLeadStatus = async (leadId: string, status: LeadStatus): Prom
     body: JSON.stringify({ status }),
   });
   return result.lead;
+};
+
+export const createInboxLead = async (lead: LeadSubmission): Promise<InboxLead> => {
+  const result = await request<{ lead: InboxLead }>("/leads", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(lead),
+  });
+  return result.lead;
+};
+
+export const updateInboxLead = async (leadId: string, lead: LeadSubmission): Promise<InboxLead> => {
+  const result = await request<{ lead: InboxLead }>(`/leads/${leadId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(lead),
+  });
+  return result.lead;
+};
+
+export const deleteInboxLead = async (leadId: string): Promise<void> => {
+  await request<void>(`/leads/${leadId}`, { method: "DELETE" });
 };
 
 export const getNotificationDestinations = async (): Promise<NotificationDestination[]> => {

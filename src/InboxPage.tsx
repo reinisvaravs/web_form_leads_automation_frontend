@@ -2,15 +2,20 @@ import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react
 
 import {
   changeLeadStatus,
+  createInboxLead,
+  deleteInboxLead,
   getInboxLeads,
   getInboxSession,
   InboxApiError,
   leadStatuses,
   loginToInbox,
   logoutFromInbox,
+  updateInboxLead,
   type InboxLead,
   type LeadStatus,
 } from "./api/inbox";
+import type { LeadSubmission } from "./api/leads";
+import LeadEditorModal from "./LeadEditorModal";
 import NotificationDestinationsPanel from "./NotificationDestinationsPanel";
 
 type AuthState = "checking" | "locked" | "unlocked";
@@ -150,13 +155,19 @@ function LeadCard({
   lead,
   duplicateCount,
   isUpdating,
+  isDeleting,
   now,
+  onDelete,
+  onEdit,
   onStatusChange,
 }: {
   lead: InboxLead;
   duplicateCount: number;
   isUpdating: boolean;
+  isDeleting: boolean;
   now: number;
+  onDelete: (lead: InboxLead) => void;
+  onEdit: (lead: InboxLead) => void;
   onStatusChange: (leadId: string, status: LeadStatus) => void;
 }) {
   return (
@@ -182,8 +193,36 @@ function LeadCard({
             {lead.company} · {lead.industry}
           </p>
         </div>
-        <div className="text-right text-xs text-slate-500">
-          <p className="font-medium text-slate-700">{formatElapsed(lead.createdAt, now)}</p>
+        <div className="flex items-center gap-1.5 text-xs text-slate-500">
+          <p className="mr-1 font-medium text-slate-700">{formatElapsed(lead.createdAt, now)}</p>
+          <button
+            type="button"
+            onClick={() => onEdit(lead)}
+            disabled={isDeleting}
+            aria-label={`Rediģēt ${lead.name}`}
+            title="Rediģēt"
+            className="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-white/70 hover:text-slate-700 disabled:opacity-40"
+          >
+            <svg viewBox="0 0 20 20" fill="currentColor" className="size-4" aria-hidden="true">
+              <path d="M13.586 3.586a2 2 0 0 1 2.828 2.828l-8.5 8.5a1 1 0 0 1-.464.263l-3.25.812a1 1 0 0 1-1.213-1.213l.812-3.25a1 1 0 0 1 .263-.464l8.5-8.5.024.024Zm-8.03 8.738-.434 1.736 1.736-.434 7.435-7.435-1.302-1.302-7.435 7.435Z" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={() => onDelete(lead)}
+            disabled={isDeleting}
+            aria-label={`Dzēst ${lead.name}`}
+            title="Dzēst"
+            className="grid size-8 place-items-center rounded-lg text-slate-400 transition hover:bg-red-50/80 hover:text-red-600 disabled:cursor-wait disabled:opacity-40"
+          >
+            <svg viewBox="0 0 20 20" fill="currentColor" className="size-4" aria-hidden="true">
+              <path
+                fillRule="evenodd"
+                d="M7.75 2.5a1.75 1.75 0 0 0-1.693 1.313L5.88 4.5H3.75a.75.75 0 0 0 0 1.5h.444l.672 9.405A2.25 2.25 0 0 0 7.11 17.5h5.78a2.25 2.25 0 0 0 2.244-2.095L15.806 6h.444a.75.75 0 0 0 0-1.5h-2.13l-.177-.687A1.75 1.75 0 0 0 12.25 2.5h-4.5Zm4.82 2-.08-.313A.25.25 0 0 0 12.25 4h-4.5a.25.25 0 0 0-.242.187l-.08.313h5.142ZM6.31 6l.663 9.298a.75.75 0 0 0 .748.702h4.558a.75.75 0 0 0 .748-.702L13.69 6H6.31Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -240,6 +279,8 @@ function InboxContent({ onSessionExpired }: { onSessionExpired: () => void }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [updatingLeadIds, setUpdatingLeadIds] = useState<Set<string>>(new Set());
+  const [deletingLeadIds, setDeletingLeadIds] = useState<Set<string>>(new Set());
+  const [editingLead, setEditingLead] = useState<InboxLead | "new" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -324,6 +365,54 @@ function InboxContent({ onSessionExpired }: { onSessionExpired: () => void }) {
     }
   };
 
+  const handleSaveLead = async (submission: LeadSubmission) => {
+    try {
+      if (editingLead === "new") {
+        const createdLead = await createInboxLead(submission);
+        setLeads((current) => [createdLead, ...current]);
+      } else if (editingLead) {
+        const updatedLead = await updateInboxLead(editingLead.id, submission);
+        setLeads((current) =>
+          current.map((lead) => (lead.id === updatedLead.id ? updatedLead : lead)),
+        );
+      }
+
+      setEditingLead(null);
+    } catch (requestError) {
+      if (requestError instanceof InboxApiError && requestError.status === 401) {
+        onSessionExpired();
+      }
+      throw requestError;
+    }
+  };
+
+  const handleDeleteLead = async (lead: InboxLead) => {
+    if (
+      !window.confirm(`Vai tiešām vēlaties dzēst līdu “${lead.name}”? Šo darbību nevar atsaukt.`)
+    ) {
+      return;
+    }
+
+    setDeletingLeadIds((current) => new Set(current).add(lead.id));
+    setError(null);
+    try {
+      await deleteInboxLead(lead.id);
+      setLeads((current) => current.filter(({ id }) => id !== lead.id));
+    } catch (requestError) {
+      if (requestError instanceof InboxApiError && requestError.status === 401) {
+        onSessionExpired();
+        return;
+      }
+      setError(errorMessage(requestError));
+    } finally {
+      setDeletingLeadIds((current) => {
+        const next = new Set(current);
+        next.delete(lead.id);
+        return next;
+      });
+    }
+  };
+
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
@@ -370,34 +459,46 @@ function InboxContent({ onSessionExpired }: { onSessionExpired: () => void }) {
             <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Līdu iesūtne</h1>
             <p className="mt-2 text-sm text-slate-500">{leads.length} pieteikumi kopā</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-[minmax(240px,1fr)_200px]">
-            <label className="sr-only" htmlFor="lead-search">
-              Meklēt līdus
-            </label>
-            <input
-              id="lead-search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Meklēt vārdu, uzņēmumu..."
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10"
-            />
-            <label className="sr-only" htmlFor="status-filter">
-              Filtrēt pēc statusa
-            </label>
-            <select
-              id="status-filter"
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as LeadStatus | "all")}
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10"
+          <div className="flex flex-col gap-2 sm:items-end">
+            <button
+              type="button"
+              onClick={() => setEditingLead("new")}
+              className="inline-flex w-fit items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-700"
             >
-              <option value="all">Visi statusi</option>
-              {leadStatuses.map((status) => (
-                <option key={status} value={status}>
-                  {statusLabels[status]}
-                </option>
-              ))}
-            </select>
+              <svg viewBox="0 0 20 20" fill="currentColor" className="size-3.5" aria-hidden="true">
+                <path d="M10.75 4a.75.75 0 0 0-1.5 0v5.25H4a.75.75 0 0 0 0 1.5h5.25V16a.75.75 0 0 0 1.5 0v-5.25H16a.75.75 0 0 0 0-1.5h-5.25V4Z" />
+              </svg>
+              Pievienot līdu
+            </button>
+            <div className="grid gap-3 sm:grid-cols-[minmax(240px,1fr)_200px]">
+              <label className="sr-only" htmlFor="lead-search">
+                Meklēt līdus
+              </label>
+              <input
+                id="lead-search"
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Meklēt vārdu, uzņēmumu..."
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10"
+              />
+              <label className="sr-only" htmlFor="status-filter">
+                Filtrēt pēc statusa
+              </label>
+              <select
+                id="status-filter"
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value as LeadStatus | "all")}
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-600 focus:ring-4 focus:ring-indigo-600/10"
+              >
+                <option value="all">Visi statusi</option>
+                {leadStatuses.map((status) => (
+                  <option key={status} value={status}>
+                    {statusLabels[status]}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -444,7 +545,10 @@ function InboxContent({ onSessionExpired }: { onSessionExpired: () => void }) {
                       lead={lead}
                       duplicateCount={duplicateCounts.get(key) ?? 1}
                       isUpdating={updatingLeadIds.has(lead.id)}
+                      isDeleting={deletingLeadIds.has(lead.id)}
                       now={now}
+                      onDelete={(leadToDelete) => void handleDeleteLead(leadToDelete)}
+                      onEdit={setEditingLead}
                       onStatusChange={(leadId, status) => void handleStatusChange(leadId, status)}
                     />
                   ))}
@@ -454,6 +558,18 @@ function InboxContent({ onSessionExpired }: { onSessionExpired: () => void }) {
           </div>
         )}
       </main>
+
+      {editingLead === "new" && (
+        <LeadEditorModal onClose={() => setEditingLead(null)} onSubmit={handleSaveLead} />
+      )}
+      {editingLead && editingLead !== "new" && (
+        <LeadEditorModal
+          key={editingLead.id}
+          lead={editingLead}
+          onClose={() => setEditingLead(null)}
+          onSubmit={handleSaveLead}
+        />
+      )}
     </div>
   );
 }

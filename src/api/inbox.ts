@@ -2,6 +2,8 @@ import type { LeadSubmission } from "./leads";
 
 export const leadStatuses = ["new", "called", "meeting_scheduled", "not_relevant"] as const;
 export type LeadStatus = (typeof leadStatuses)[number];
+export type AiTemperature = "cold" | "warm" | "hot";
+export type AiReviewStatus = "pending" | "completed" | "failed";
 
 export type InboxLead = {
   id: string;
@@ -13,6 +15,11 @@ export type InboxLead = {
   monthlyRevenue: number;
   goal: string;
   status: LeadStatus;
+  aiTemperature: AiTemperature | null;
+  aiReason: string | null;
+  aiCallOpener: string | null;
+  aiReviewStatus: AiReviewStatus;
+  aiReviewedAt: string | null;
   createdAt: string;
 };
 

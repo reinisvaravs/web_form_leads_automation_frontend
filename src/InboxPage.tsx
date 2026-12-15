@@ -12,6 +12,7 @@ import {
   logoutFromInbox,
   updateInboxLead,
   type InboxLead,
+  type AiTemperature,
   type LeadStatus,
 } from "./api/inbox";
 import type { LeadSubmission } from "./api/leads";
@@ -39,6 +40,18 @@ const cardStatusStyles: Record<LeadStatus, string> = {
   called: "border-amber-300 bg-amber-100 shadow-amber-200/70",
   meeting_scheduled: "border-emerald-300 bg-emerald-100 shadow-emerald-200/70",
   not_relevant: "border-slate-300 bg-slate-200 shadow-slate-300/60",
+};
+
+const aiTemperatureLabels: Record<AiTemperature, string> = {
+  cold: "Auksts",
+  warm: "Silts",
+  hot: "Karsts",
+};
+
+const aiTemperatureStyles: Record<AiTemperature, string> = {
+  cold: "bg-sky-100 text-sky-800 ring-sky-600/20",
+  warm: "bg-orange-100 text-orange-800 ring-orange-600/20",
+  hot: "bg-rose-600 text-white ring-rose-700/20",
 };
 
 const currencyFormatter = new Intl.NumberFormat("lv-LV", {
@@ -265,6 +278,35 @@ function LeadCard({
           <span>{currencyFormatter.format(lead.monthlyRevenue)}</span>
         </div>
         <p className="mt-3 line-clamp-2 text-sm leading-5 text-slate-600">{lead.goal}</p>
+
+        {lead.aiReviewStatus === "completed" &&
+        lead.aiTemperature &&
+        lead.aiReason &&
+        lead.aiCallOpener ? (
+          <div className="mt-3 rounded-xl border border-white/60 bg-white/55 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                AI vērtējums
+              </span>
+              <span
+                className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${aiTemperatureStyles[lead.aiTemperature]}`}
+              >
+                {aiTemperatureLabels[lead.aiTemperature]}
+              </span>
+            </div>
+            <p className="mt-2 text-sm leading-5 text-slate-700">{lead.aiReason}</p>
+            <p className="mt-2 text-sm leading-5 text-slate-700">
+              <span className="font-semibold text-slate-900">Sarunas sākums:</span>{" "}
+              {lead.aiCallOpener}
+            </p>
+          </div>
+        ) : (
+          <p className="mt-3 text-xs font-medium text-slate-500">
+            {lead.aiReviewStatus === "failed"
+              ? "AI vērtējums pašlaik nav pieejams"
+              : "AI vērtējums tiek sagatavots..."}
+          </p>
+        )}
       </div>
 
       <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-end sm:justify-between">
@@ -358,9 +400,16 @@ function InboxContent({ onSessionExpired }: { onSessionExpired: () => void }) {
       const matchesStatus = statusFilter === "all" || lead.status === statusFilter;
       const matchesSearch =
         !query ||
-        [lead.name, lead.phone, lead.email, lead.company, lead.industry, lead.goal].some((value) =>
-          value.toLowerCase().includes(query),
-        );
+        [
+          lead.name,
+          lead.phone,
+          lead.email,
+          lead.company,
+          lead.industry,
+          lead.goal,
+          lead.aiReason ?? "",
+          lead.aiCallOpener ?? "",
+        ].some((value) => value.toLowerCase().includes(query));
       return matchesStatus && matchesSearch;
     });
 
